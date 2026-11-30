@@ -50,7 +50,12 @@ schema.sql → seed_data.sql → queries.sql → views.sql → procedural.sql �
 ### Part 2: Views
 | #   | Decision | Alternative | Why |
 | --- | -------- | ----------- | --- |
-| --- | -------- | ----------- | --- |
+| 20  | v_session_brief shows name, current program, intake notes, the last attended session's date, mode and notes, and a count and list of changed exercises | Show every set of the last session; use the latest session of any status | It is a quick pre-session read. Booked or missed sessions have no notes or exercises. assessment_notes stays because it holds safety warnings . |
+| 21  | An exercise is 'changed' if its status is not 'completed' or 'planned' | Count only substituted and scratched | A stopped exercise departs from the plan like a swap does. A planned exercise has not happened yet, so it is not a change. |
+| 22  | v_session_brief uses LEFT JOIN LATERAL ... LIMIT 1 for program, intake and last session | Plain joins to each table | Plain joins drop clients with no session or duplicate clients with two intakes. With no session, exercises_changed is NULL, not 0. |
+| 23  | v_client_progress has measurements, strength results, sets (with set_status) and cardio, each with a record_type. Sets and cardio come only from attended sessions | One view per record type; include planned sessions | One feed is simpler for the app. set_status explains Sam's stopped set. planned cardio would otherwise look like work the client already did. |
+| 24  | v_client_progress leaves out all notes, names, phone, email and trainer details | Include the client's own notes | Notes are Sara's private remarks and health notes are sensitive. load_lbs and treadmill speed and incline are left for a later version. |
+| 25  | v_client_progress filters its own rows: a login sees the client whose login_name matches current_user; the owner and g14_trainer see all | The app adds WHERE client_id = $1; Row Level Security on the base tables | A view cannot know the client, but current_user shows the login. security_barrier applies the filter first. Only Alex has a login. |
 
 
 ### Part 3: Access control
@@ -69,6 +74,7 @@ schema.sql → seed_data.sql → queries.sql → views.sql → procedural.sql �
 | 36  | EXECUTE on every function in the schema is revoked from PUBLIC | Keep PostgreSQL's default | By default PUBLIC can execute every new function, so the client app could call them. The trigger still fires for Sara, because a trigger function's EXECUTE privilege is checked only at CREATE TRIGGER. |
 | 37  | The clean-up runs DROP OWNED BY on each existing g14_ role before DROP ROLE IF EXISTS | REVOKE ALL on the tables, sequences, functions and schema of pt_studio_group_14 | REVOKE ALL only covers the objects it names. A grant left in another schema (tested during development with a lab schema) made DROP ROLE fail with "some objects depend on it" and broke the rerun. DROP OWNED BY removes every privilege in the database. It also drops objects the role owns, which is safe because these roles can't create any (row 27). |
 
+
 ### Part 4A: Change-log trigger
 
 | #   | Decision | Alternative | Why |
@@ -79,6 +85,17 @@ schema.sql → seed_data.sql → queries.sql → views.sql → procedural.sql �
 | 41  | An UPDATE that changes nothing (OLD IS NOT DISTINCT FROM NEW) is not logged | Log every UPDATE | Setting a value to itself is not a change, and logging it would fill the log with noise. IS NOT DISTINCT FROM treats two NULLs as equal, so Sam's stopped set with NULL reps compares correctly. |
 | 42  | No foreign key from the log to the set table. log_id is GENERATED ALWAYS AS IDENTITY, and changed_by defaults to current_user. procedural.sql drops and recreates the log on each run | A foreign key to the set table; a plain INTEGER key; keep the log across reruns | A deleted set's log rows must survive, and a foreign key would block or cascade that delete. GENERATED ALWAYS stops anyone typing their own log_id. Recreating the log lets a rerun rebuild the same result, as the brief requires. A real system would never drop it. |
 | 43  | The trigger function is SECURITY INVOKER with SET search_path = pt_studio_group_14 | SECURITY DEFINER; rely on the caller's search_path | SECURITY INVOKER keeps current_user as the person making the change (row 35). Sara's own login may not have this schema on its path, so the function sets it. Tested in development with search_path = public: her change was still logged. |
+
+
+### Part 4B: Plan the next session
+| #   | Decision | Alternative | Why |
+| --- | -------- | ----------- | --- |
+| 44  | The new session gets status 'booked' | A new session status 'planned' | 'booked' already means scheduled but not yet happened, so no schema change is needed. Reports already count only 'attended'. |
+| 45  | Copied exercises get the new status 'planned' (Part 0 row 11) | Keep the default 'completed'; leave status NULL | 'completed' would claim the exercise was done, and status is NOT NULL. A 'planned' value lets reports filter out work not yet done. |
+| 46  | planned_sets is the number of set rows last time; planned_reps is their average reps, rounded | Highest reps, last set's reps, or one row per set | planned_reps is one number but sets differ (deadlift 5,5,3,5,3). The average keeps total reps close. A stopped set still counts. Sara can edit. |
+| 47  | A client with no previous session raises an error and inserts nothing | Create an empty session; return NULL | Trainer and program can't be guessed. An empty session looks planned, and NULL can be missed. It also rejects unknown clients, earlier dates and taken dates. |
+| 48  | session_id is MAX(session_id) + 1, taken under pg_advisory_xact_lock | An IDENTITY column or sequence on session_id | session_id has no sequence and adding one means renumbering the seeded ids. the lock stops two calls taking one id. |
+| 49  | Q1.3, Q1.6 and v_client_progress filter on status = 'attended'; v_session_brief's changed test skips 'planned' | Leave the reports unchanged | Otherwise a planned session shows as zero-volume in Q1.3, as changes in Q1.6, and as cardio Jordan has not done in the app. |
 
 ## Known Issues
 
