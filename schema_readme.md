@@ -43,6 +43,7 @@ schema.sql → seed_data.sql → queries.sql → views.sql → procedural.sql �
 | 8   | Moved weekly_in_person_sessions and weekly_online_sessions from program_status to program, renamed to planned_in_person_sessions and planned_online_sessions (NOT NULL DEFAULT 0). check_weekly_sessions_max moved with them and is now between 1 and 7. | Lab 8 Q1.2 had to group by enrollment columns to get sessions per week, which would list a program twice if two clients enrolled on different schedules. Planned sessions depend on program_id alone, a partial dependency on program_status's (client_id, program_id) key. | Lab 8 |
 | 9   | Seed: restored "Goal: Test DL PR 385+ lbs." to the notes for Alex's Phase 3 (program_phase) | This goal from Sara's notes had dropped out of the seed when the targets were moved into phase notes.| Own finding |
 | 10  | progress_checkin_entry.intake_id: the single-column FK to intake_info(intake_id) was replaced by a composite FK (client_id, intake_id) REFERENCES intake_info(client_id, intake_id), and UNIQUE (client_id, intake_id) was added to intake_info | The old FK only checked that the intake existed, not that it belonged to the same client, so Jordan's baseline could be linked to Alex's intake. The composite FK enforces the business rule, the same way workout_session's (client_id, program_id) FK checks that the client is enrolled. UNIQUE (client_id, intake_id) gives the FK a key to reference. A NULL intake_id is still allowed, since Casey's baseline has no intake page. The seed already followed this rule, so no data changed. | Own finding |
+| 11  | session_exercise_performed.status now allows 'planned' | Part 4B copies last session's exercises into a booked session, and none of completed/substituted/scratched/stopped fits an exercise that hasn't happened yet. Q1.6 and v_session_brief leave 'planned' out of "changed", and the other reports read only attended sessions. | Own finding |
 
 
 ## New decisions in Milestone 3
@@ -108,3 +109,7 @@ schema.sql → seed_data.sql → queries.sql → views.sql → procedural.sql �
 | 5   | The log records a set's key after an UPDATE. If an exercise rename cascades into the set table (row 11), the old exercise_name is not recorded. |
 | 6   | Only sets are logged. Changes to session_exercise_performed (status, substitution, planned sets) and to cardio in session_exercise_performed_timed are not. |
 | 7   | TRUNCATE skips row-level triggers, so the seed's TRUNCATE is not logged. Sara has no TRUNCATE privilege (row 31). Rerunning seed_data.sql on its own after procedural.sql logs its 33 set INSERTs. |
+
+---
+###### Sidenote:  ERD
+###### logical_erd.pdf was generated with the pgAdmin ERD Tool (ERD For Schema on pt_studio_group_14), after running the scripts. pgAdmin's image export has issues, so the saved .pgerd file was rendered to PDF with another tool. Tables, columns and relationships come from pgAdmin's reading of the database.
