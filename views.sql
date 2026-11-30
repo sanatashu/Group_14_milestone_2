@@ -72,11 +72,23 @@ LEFT JOIN LATERAL (
 ) ch ON TRUE;
 
 -- sample 1
+-- expected result;
+-- "client_name"	"program_name"                  	"last_session_date"	"last_session_mode"	"exercises_changed"
+-- "Jordan T."  	"8-Week Body Recomp & Toning"   	"2025-10-19"       	"in-person"        	2
+-- "Sam R."     	[null]                          	"2025-10-18"       	"online"           	1
+-- "Alex M."    	"12-Week Heavy Strength Build"  	"2025-10-16"       	"in-person"        	1
+-- "Casey P."   	[null]                          	[null]             	[null]             	[null]
+-- "Maya L."    	"4-Week L Knee Stability Phase 1"	[null]             	[null]             	[null]
 SELECT client_name, program_name, last_session_date, last_session_mode, exercises_changed
 FROM v_session_brief
 ORDER BY last_session_date DESC NULLS LAST, client_name;
 
 -- sample 2
+-- expected result;
+-- "client_name"	"health_notes"                    	"exercise_changes"                                                             	"last_postsession_notes"
+-- "Jordan T."  	"Mild R knee ache on deep stairs."	"Forward Lunge (scratched); TRX Assisted Squat (substituted for Forward Lunge)"	"Felt accomplished despite knee tweak. Reminded her to ice knee tonight!"
+-- "Sam R."     	[null]                            	"Dumbbell RDL (stopped)"                                                       	"Red Pen Note: Texted Sam for RDL hip hinge video before next week. Keep at 30 lbs until form checked."
+-- "Alex M."    	"Lower back tight >90% 1RM."      	"KB Goblet Squat (substituted for Back Squat)"                                 	"Great energy. Back didn't bother him on deadlifts with belt. Stoked about 375x3!"
 SELECT client_name, health_notes, exercise_changes, last_postsession_notes
 FROM v_session_brief
 WHERE exercises_changed > 0
@@ -147,12 +159,38 @@ WHERE
                WHERE r.rolname = 'g14_trainer' AND pg_has_role(r.oid, 'USAGE'));
 
 -- sample 1
+-- expected result;
+-- "record_date"	"metric_name"	"value"	"unit"
+-- [null]       	"Body Weight"	192.00 	"lbs"
+-- [null]       	"Hips"       	41.00  	"in"
+-- [null]       	"Waist"      	36.00  	"in"
+-- "2025-11-03" 	"Body Weight"	192.00 	"lbs"
+-- "2025-11-03" 	"Hips"       	41.00  	"in"
+-- "2025-11-03" 	"Waist"      	36.00  	"in"
+-- "2025-11-17" 	"Body Weight"	189.00 	"lbs"
+-- "2025-11-17" 	"Hips"       	40.50  	"in"
+-- "2025-11-17" 	"Waist"      	35.50  	"in"
+-- "2025-12-15" 	"Body Weight"	184.00 	"lbs"
+-- "2025-12-15" 	"Hips"       	39.50  	"in"
+-- "2025-12-15" 	"Waist"      	34.50  	"in"
 SELECT record_date, metric_name, value, unit
 FROM v_client_progress
 WHERE client_id = 2 AND record_type = 'measurement'
 ORDER BY record_date NULLS FIRST, metric_name;
 
 -- sample 2
+-- expected result;
+-- "record_type"	"metric_name"           	"set_number"	"value"	"unit"	"reps"
+-- "workout_set"	"DB Standing OHP"       	1           	12.00  	"lbs" 	10
+-- "workout_set"	"DB Standing OHP"       	2           	12.00  	"lbs" 	10
+-- "workout_set"	"DB Standing OHP"       	3           	12.00  	"lbs" 	10
+-- "cardio"     	"Incline Treadmill Walk"	[null]      	720    	"s"   	[null]
+-- "workout_set"	"Seated Cable Row"      	1           	50.00  	"lbs" 	12
+-- "workout_set"	"Seated Cable Row"      	2           	50.00  	"lbs" 	12
+-- "workout_set"	"Seated Cable Row"      	3           	50.00  	"lbs" 	12
+-- "workout_set"	"TRX Assisted Squat"    	1           	[null] 	[null]	12
+-- "workout_set"	"TRX Assisted Squat"    	2           	[null] 	[null]	12
+-- "workout_set"	"TRX Assisted Squat"    	3           	[null] 	[null]	12
 SELECT record_type, metric_name, set_number, value, unit, reps
 FROM v_client_progress
 WHERE client_id = 2 AND record_date = DATE '2025-10-19'
