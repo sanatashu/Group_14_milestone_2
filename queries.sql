@@ -1,6 +1,24 @@
 SET search_path TO pt_studio_group_14;
 
 -- Q1.1 Last Time: "What did Alex do last time?"
+-- Find alex's most recent attended session date then list the exercises. Left join keeps ones that have no logged sets.
+-- Expected Result 
+--   client_name | session_date | exercise_name   | status      | set_num | reps | weight_lbs | note
+--   Alex M.     | 2025-10-16   | KB Goblet Squat | substituted | 1       | 10   | 53.00      | NULL
+--   Alex M.     | 2025-10-16   | KB Goblet Squat | substituted | 2       | 10   | 53.00      | NULL
+--   Alex M.     | 2025-10-16   | KB Goblet Squat | substituted | 3       | 10   | 53.00      | NULL
+--   Alex M.     | 2025-10-16   | Deadlift        | completed   | 1       | 5    | 135.00     | NULL
+--   Alex M.     | 2025-10-16   | Deadlift        | completed   | 2       | 5    | 225.00     | NULL
+--   Alex M.     | 2025-10-16   | Deadlift        | completed   | 3       | 3    | 315.00     | NULL
+--   Alex M.     | 2025-10-16   | Deadlift        | completed   | 4       | 5    | 365.00     | NULL
+--   Alex M.     | 2025-10-16   | Deadlift        | completed   | 5       | 3    | 375.00     | PR!
+--   Alex M.     | 2025-10-16   | Bench Press     | completed   | 1       | 8    | 135.00     | NULL
+--   Alex M.     | 2025-10-16   | Bench Press     | completed   | 2       | 5    | 185.00     | NULL
+--   Alex M.     | 2025-10-16   | Bench Press     | completed   | 3       | 5    | 225.00     | NULL
+--   Alex M.     | 2025-10-16   | Bench Press     | completed   | 4       | 5    | 225.00     | NULL
+--   Alex M.     | 2025-10-16   | Barbell Row     | completed   | 1       | 8    | 135.00     | NULL
+--   Alex M.     | 2025-10-16   | Barbell Row     | completed   | 2       | 8    | 185.00     | NULL
+--   Alex M.     | 2025-10-16   | Barbell Row     | completed   | 3       | 8    | 185.00     | NULL
 SELECT
     c.client_name,
     ws.session_date,
@@ -23,6 +41,12 @@ SELECT
 							AND ws2.status = 'attended');
 
 -- Q1.2 Program Progress: "How much of each program is done?"
+-- For each client/program, we get the plannes sessions by weeks x (in person + online). Counts attended sessions in the program and divides by planned to get percent complete.
+-- Expected Result 
+--   client_name | program_name                     | planned_sessions | sessions_logged | percent_complete
+--   Jordan T.   | 8-Week Body Recomp & Toning      | 16               | 1               | 6.3
+--   Alex M.     | 12-Week Heavy Strength Build     | 36               | 1               | 2.8
+--   Maya L.     | 4-Week L Knee Stability Phase 1  | 12               | 0               | 0.0
 SELECT
     c.client_name,
     p.program_name,
@@ -42,7 +66,13 @@ SELECT
 
 
 -- Q1.3 Training Volume: "How hard was each session?"
--- Decision on bodyweight: set with no load still counts toward sets and reps but adds 0 lbs to total vol
+-- Decision on bodyweight: set with no load still counts toward sets and reps but adds 0 lbs to total vol.
+-- Joins each attended session to its sets and adds the sums per session.
+-- Expected Result 
+--   client_name | session_date | completed_sets | total_reps | total_volume_lbs
+--   Alex M.     | 2025-10-16   | 15             | 98         | 15580.00
+--   Sam R.      | 2025-10-18   | 8              | 86         | 1800.00
+--   Jordan T.   | 2025-10-19   | 9              | 102        | 2160.00
 SELECT
     c.client_name,
     ws.session_date,
@@ -58,6 +88,20 @@ SELECT
 
 
 -- Q1.4 Jordan's Trend: "Show Jordan she's getting results."
+-- Lists Jordan's check in measurements. Do a window function that takes the first value of each metric
+-- and subtracts it by the first value of it's metric to find the difference
+-- Expected Result
+--   client_name | checkin_date | metric_name | measurement | unit | change_since_first
+--   Jordan T.   | 2025-11-03   | Body Weight | 192.00      | lbs  | 0.00
+--   Jordan T.   | 2025-11-03   | Hips        | 41.00       | in   | 0.00
+--   Jordan T.   | 2025-11-03   | Waist       | 36.00       | in   | 0.00
+--   Jordan T.   | 2025-11-17   | Body Weight | 189.00      | lbs  | -3.00
+--   Jordan T.   | 2025-11-17   | Hips        | 40.50       | in   | -0.50
+--   Jordan T.   | 2025-11-17   | Waist       | 35.50       | in   | -0.50
+--   Jordan T.   | 2025-12-15   | Body Weight | 184.00      | lbs  | -8.00
+--   Jordan T.   | 2025-12-15   | Hips        | 39.50       | in   | -1.50
+--   Jordan T.   | 2025-12-15   | Waist       | 34.50       | in   | -1.50
+
 SELECT
     c.client_name,
     e.checkin_date,
@@ -80,6 +124,12 @@ SELECT
 -- We don't have a formal "goals" table so we must construct a temporary one. 
 -- goals are found from free text in intake_info.goal_notes and program_phase.phase_exercise_notes
 -- goals are entered by hand
+-- After goals are entered, we get netric values which merges lifts and body measurements into one value so we can compare it to the states goals. 
+-- Expected Result
+--   client_name | metric_name | goal_source                                  | target_value | start_value | latest_value | latest_date | pct_of_the_way
+--   Alex M.     | Deadlift    | Phase 2 note: target DL 375 lbs by Wk 8      | 375          | 360.00      | 385.00       | 2025-10-30  | 166.7
+--   Alex M.     | Deadlift    | Phase 3 note: test DL PR 385+ lbs            | 385          | 360.00      | 385.00       | 2025-10-30  | 100.0
+--   Jordan T.   | Body Weight | Intake goal: lose 20 lbs                     | 172.00       | 192.00      | 184.00       | 2025-12-15  | 40.0
 
 WITH goals (client_name, metric_name, target_value, target_change, goal_source) AS (
     VALUES
@@ -138,6 +188,13 @@ SELECT
 
 
 -- Q1.6 Changed Exercises: "Which clients keep having to change their workout?"
+-- Checks all exercises from attended sessions to check for any status that is not completed or planned and logs them.
+-- Expected Result
+--   client_name | exercise_name       | change_type | substituted_for | times_changed
+--   Alex M.     | KB Goblet Squat     | substituted | Back Squat      | 1
+--   Jordan T.   | Forward Lunge       | scratched   | NULL            | 1
+--   Jordan T.   | TRX Assisted Squat  | substituted | Forward Lunge   | 1
+--   Sam R.      | Dumbbell RDL        | stopped     | NULL            | 1
 SELECT
     c.client_name,
     sep.exercise_name,
